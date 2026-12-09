@@ -1,6 +1,12 @@
 import sys
 import os
 
+# Wall mask: b'#' -> 1, everything else -> 0. Applied per row with
+# bytes.translate (C-level) so the distance list doubles as the wall map
+# and the hot loop needs only ONE list lookup per neighbour instead of
+# a bytearray wall test plus a distance lookup.
+_WALL_TABLE = bytes([0] * 35 + [1] + [0] * 220)
+
 
 def solve_all(data):
     """data: bytes of the whole batch. Returns list of answer ints."""
@@ -19,26 +25,26 @@ def solve_all(data):
 
 
 def solve_maze(rows, R, C):
-    """Bidirectional BFS, exact. One int list encodes both distances:
-    d[v] = 0 unvisited; d[v] > 0 means S-distance d[v]-1;
-    d[v] < 0 means E-distance -d[v]-1."""
+    """Bidirectional BFS, exact. One int list encodes walls and both distances:
+    d[v] = 1 wall (incl. the padded border); 0 unvisited; d[v] > 1 means
+    S-distance d[v]-2; d[v] < 0 means E-distance -d[v]-1. So each neighbour
+    costs a single d[v] lookup: walls and visited cells just fall through."""
     W = C + 2
-    g = bytearray(b'#' * ((R + 2) * W))
+    N = (R + 2) * W
+    d = [1] * N
     s = -1
     e = -1
     for i in range(R):
         row = rows[i]
         base = (i + 1) * W + 1
-        g[base:base + C] = row
+        d[base:base + C] = row.translate(_WALL_TABLE)
         j = row.find(b'S')
         if j >= 0:
             s = base + j
         j = row.find(b'E')
         if j >= 0:
             e = base + j
-    N = len(g)
-    d = [0] * N
-    d[s] = 1
+    d[s] = 2
     d[e] = -1
     cur_s = [s]
     cur_e = [e]
@@ -47,39 +53,35 @@ def solve_maze(rows, R, C):
             nxt = []
             ap = nxt.append
             for u in cur_s:
-                du = d[u]  # S-distance of u is du-1; neighbour gets du+1
+                du = d[u]  # S-distance of u is du-2; neighbour gets du+1
                 v = u - 1
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv < 0:
-                        return du - dv - 1
-                    if dv == 0:
-                        d[v] = du + 1
-                        ap(v)
+                dv = d[v]
+                if dv < 0:
+                    return du - dv - 2
+                if dv == 0:
+                    d[v] = du + 1
+                    ap(v)
                 v = u + 1
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv < 0:
-                        return du - dv - 1
-                    if dv == 0:
-                        d[v] = du + 1
-                        ap(v)
+                dv = d[v]
+                if dv < 0:
+                    return du - dv - 2
+                if dv == 0:
+                    d[v] = du + 1
+                    ap(v)
                 v = u - W
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv < 0:
-                        return du - dv - 1
-                    if dv == 0:
-                        d[v] = du + 1
-                        ap(v)
+                dv = d[v]
+                if dv < 0:
+                    return du - dv - 2
+                if dv == 0:
+                    d[v] = du + 1
+                    ap(v)
                 v = u + W
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv < 0:
-                        return du - dv - 1
-                    if dv == 0:
-                        d[v] = du + 1
-                        ap(v)
+                dv = d[v]
+                if dv < 0:
+                    return du - dv - 2
+                if dv == 0:
+                    d[v] = du + 1
+                    ap(v)
             cur_s = nxt
         else:
             nxt = []
@@ -87,37 +89,33 @@ def solve_maze(rows, R, C):
             for u in cur_e:
                 du = d[u]  # E-distance of u is -du-1; neighbour gets du-1
                 v = u - 1
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv > 0:
-                        return dv - du - 1
-                    if dv == 0:
-                        d[v] = du - 1
-                        ap(v)
+                dv = d[v]
+                if dv > 1:
+                    return dv - du - 2
+                if dv == 0:
+                    d[v] = du - 1
+                    ap(v)
                 v = u + 1
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv > 0:
-                        return dv - du - 1
-                    if dv == 0:
-                        d[v] = du - 1
-                        ap(v)
+                dv = d[v]
+                if dv > 1:
+                    return dv - du - 2
+                if dv == 0:
+                    d[v] = du - 1
+                    ap(v)
                 v = u - W
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv > 0:
-                        return dv - du - 1
-                    if dv == 0:
-                        d[v] = du - 1
-                        ap(v)
+                dv = d[v]
+                if dv > 1:
+                    return dv - du - 2
+                if dv == 0:
+                    d[v] = du - 1
+                    ap(v)
                 v = u + W
-                if g[v] != 35:
-                    dv = d[v]
-                    if dv > 0:
-                        return dv - du - 1
-                    if dv == 0:
-                        d[v] = du - 1
-                        ap(v)
+                dv = d[v]
+                if dv > 1:
+                    return dv - du - 2
+                if dv == 0:
+                    d[v] = du - 1
+                    ap(v)
             cur_e = nxt
     return -1
 
